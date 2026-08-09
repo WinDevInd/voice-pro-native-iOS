@@ -1,4 +1,12 @@
 # Xcode
+node_modules/
+dist/
+.env
+.DS_Store
+coverage/
+*.tsbuildinfo
+
+# Xcode
 #
 # gitignore contributors: remember to update Global/Xcode.gitignore, Objective-C.gitignore & Swift.gitignore
 
@@ -60,3 +68,15 @@ fastlane/report.xml
 fastlane/Preview.html
 fastlane/screenshots/**/*.png
 fastlane/test_output
+
+# JavaScript
+node_modules/
+dist/
+coverage/
+
+# Local agent runtime
+.beads/
+.copilot/
+.github/hooks/gastown.json
+.runtime/
+CLAUDE.md

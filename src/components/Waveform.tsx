@@ -8,6 +8,8 @@ import {
 interface WaveformProps {
   active: boolean;
   nativeLevel: number;
+  /** Renders the short, header-height variant used beside the mic while recording. */
+  compact?: boolean;
 }
 
 const rmsLevel = (data: Uint8Array) => {
@@ -18,7 +20,7 @@ const rmsLevel = (data: Uint8Array) => {
   return Math.min(1, Math.sqrt(sumOfSquares / data.length) * 4);
 };
 
-export function Waveform({ active, nativeLevel }: WaveformProps) {
+export function Waveform({ active, nativeLevel, compact }: WaveformProps) {
   const [levels, setLevels] = useState(createIdleHistory);
   const frame = useRef<number>();
   const isIos = Capacitor.getPlatform() === "ios";
@@ -101,7 +103,7 @@ export function Waveform({ active, nativeLevel }: WaveformProps) {
 
   return (
     <div
-      className="waveform"
+      className={`waveform ${compact ? "is-compact" : ""}`.trim()}
       aria-label={active ? "Live microphone level" : "Microphone idle"}
     >
       {levels.map((level, index) => (

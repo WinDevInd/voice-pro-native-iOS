@@ -245,4 +245,35 @@ describe("App", () => {
     act(() => speechMock.interimHandler?.("Long overflowing interim"));
     expect(transcript.scrollTop).toBe(240);
   });
+
+  it("re-pins the transcript when stopping shrinks the transcript viewport", async () => {
+    render(<App />);
+    const transcript = screen.getByLabelText("Transcript");
+    // While recording the capture card is compact, so the transcript is taller.
+    Object.defineProperties(transcript, {
+      clientHeight: { configurable: true, value: 280 },
+      scrollHeight: { configurable: true, value: 400 },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /start dictation/i }));
+    act(() => speechMock.listeningHandler?.(true));
+    act(() => speechMock.interimHandler?.("a long dictated passage"));
+    act(() => speechMock.resultHandler?.("a long dictated passage"));
+    expect(transcript.scrollTop).toBe(400);
+
+    transcript.scrollTop = 120;
+    // Stopping restores the full-size capture card, shrinking the transcript.
+    Object.defineProperty(transcript, "clientHeight", {
+      configurable: true,
+      value: 190,
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /stop dictation/i }));
+    await waitFor(() => expect(speechMock.stop).toHaveBeenCalled());
+    act(() => speechMock.listeningHandler?.(false));
+
+    // No new text arrived, so only the resize can drive this.
+    expect(transcript).toHaveTextContent("a long dictated passage");
+    expect(transcript.scrollTop).toBe(400);
+  });
 });

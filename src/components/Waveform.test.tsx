@@ -77,4 +77,25 @@ describe("Waveform rendering order", () => {
     expect(levels[1]).toBe(0.9);
     expect(levels.at(-1)).toBe(WAVEFORM_IDLE_LEVEL);
   });
+
+  it("keeps the newest sample on the left in the compact recording variant", () => {
+    const { container, rerender } = render(
+      <Waveform active nativeLevel={0.9} compact />,
+    );
+    const waveform = container.querySelector(".waveform") as HTMLElement;
+
+    expect(waveform).toHaveClass("is-compact");
+
+    rerender(<Waveform active nativeLevel={0.4} compact />);
+
+    const levels = barLevels(container);
+    expect(levels[0]).toBe(0.4);
+    expect(levels[1]).toBe(0.9);
+  });
+
+  it("drops the compact class in the idle layout", () => {
+    const { container } = render(<Waveform active={false} nativeLevel={0} />);
+
+    expect(container.querySelector(".waveform")).not.toHaveClass("is-compact");
+  });
 });

@@ -80,3 +80,9 @@ coverage/
 .github/hooks/gastown.json
 .runtime/
 CLAUDE.md
+# Browser-automation profiles and other agent scratch dirs
+.edge-scratch/
+.chrome-scratch/
+.playwright-scratch/
+*-scratch/
+.scratch/

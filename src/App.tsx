@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Check,
   ChevronDown,
@@ -17,6 +17,7 @@ import { LanguageModal } from "./components/LanguageModal";
 import { ToneSheet } from "./components/ToneSheet";
 import { Waveform } from "./components/Waveform";
 import { createSpeechCapture, type SpeechCapture } from "./lib/speechCapture";
+import { captureMotion } from "./lib/captureMotion";
 import { usePersistentState } from "./lib/usePersistentState";
 import { languages } from "./lib/languages";
 
@@ -35,6 +36,11 @@ export default function App() {
   const speech = useRef<SpeechCapture>();
   const transcript = useRef<HTMLDivElement>(null);
   const pendingInterim = useRef("");
+  const reduceMotion = useReducedMotion();
+  const motionConfig = useMemo(
+    () => captureMotion(reduceMotion),
+    [reduceMotion],
+  );
   const [text, setText] = usePersistentState("voice-pro-transcript", "");
   const [language, setLanguage] = usePersistentState(
     "voice-pro-language",
@@ -104,12 +110,15 @@ export default function App() {
     };
   }, [commitInterim, setText, showInterim]);
 
+  // `listening` is a dependency because the capture card shrinking and growing
+  // resizes the transcript viewport, which would otherwise strand the reader
+  // above the newest words when recording stops.
   useEffect(() => {
     const viewport = transcript.current;
     if (viewport && viewport.scrollHeight > viewport.clientHeight) {
       viewport.scrollTop = viewport.scrollHeight;
     }
-  }, [interim, text]);
+  }, [interim, listening, text]);
 
   const languageLabel = useMemo(
     () => languages.find(([code]) => code === language)?.[1] ?? language,
@@ -243,10 +252,17 @@ export default function App() {
           )}
         </AnimatePresence>
 
-        <section
+        <motion.section
+          layout={motionConfig.layout}
+          transition={motionConfig.transition}
+          style={{ borderRadius: 16 }}
           className={`glass-card capture-card ${listening ? "is-listening" : ""}`}
         >
-          <div className="capture-top">
+          <motion.div
+            className="capture-top"
+            layout={motionConfig.positionLayout}
+            transition={motionConfig.transition}
+          >
             <button
               className="language-button"
               onClick={() => setLanguageOpen(true)}
@@ -259,34 +275,79 @@ export default function App() {
               <i />
               {listening ? "Listening" : "Ready"}
             </span>
-          </div>
+          </motion.div>
 
-          <Waveform active={listening} nativeLevel={nativeVolume} />
-
-          <motion.button
-            className={`record-button ${listening ? "stop" : ""}`}
-            whileTap={{ scale: 0.96 }}
-            onClick={() => void toggleListening()}
-            aria-label={listening ? "Stop dictation" : "Start dictation"}
+          <motion.div
+            className={`capture-stage ${listening ? "is-recording" : ""}`}
+            layout={motionConfig.layout}
+            transition={motionConfig.transition}
           >
-            {listening ? (
-              <Square size={24} fill="currentColor" />
-            ) : (
-              <Mic size={28} />
-            )}
-          </motion.button>
-          <p className="record-hint">
-            {listening ? "Tap to finish" : "Tap to start dictating"}
-          </p>
-        </section>
+            <motion.button
+              layout={motionConfig.layout}
+              layoutId="capture-record-button"
+              transition={motionConfig.transition}
+              style={{ borderRadius: "50%" }}
+              className={`record-button ${listening ? "stop" : ""}`}
+              whileTap={{ scale: 0.96 }}
+              onClick={() => void toggleListening()}
+              aria-label={listening ? "Stop dictation" : "Start dictation"}
+            >
+              {listening ? (
+                <Square size={20} fill="currentColor" />
+              ) : (
+                <Mic size={28} />
+              )}
+            </motion.button>
+            <motion.div
+              className="waveform-shell"
+              layout={motionConfig.layout}
+              layoutId="capture-waveform"
+              transition={motionConfig.transition}
+            >
+              <Waveform
+                active={listening}
+                nativeLevel={nativeVolume}
+                compact={listening}
+              />
+            </motion.div>
+          </motion.div>
+
+          <motion.div
+            className="record-hint-slot"
+            layout={motionConfig.positionLayout}
+            transition={motionConfig.transition}
+          >
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.p
+                key={listening ? "listening" : "idle"}
+                className="record-hint"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: motionConfig.fadeDuration }}
+              >
+                {listening ? "Tap to finish" : "Tap to start dictating"}
+              </motion.p>
+            </AnimatePresence>
+          </motion.div>
+        </motion.section>
 
         {error && (
-          <div className="error-banner" role="alert">
+          <motion.div
+            className="error-banner"
+            role="alert"
+            layout={motionConfig.positionLayout}
+            transition={motionConfig.transition}
+          >
             {error}
-          </div>
+          </motion.div>
         )}
 
-        <section className="glass-card editor-card">
+        <motion.section
+          className="glass-card editor-card"
+          layout={motionConfig.positionLayout}
+          transition={motionConfig.transition}
+        >
           <div className="row-between">
             <div>
               <p className="eyebrow">Live transcript</p>
@@ -354,12 +415,13 @@ export default function App() {
               {refining ? "Refining..." : "Refine with AI"}
             </button>
           </div>
-        </section>
+        </motion.section>
 
         <AnimatePresence>
           {refined && (
             <motion.section
               className="glass-card result-card"
+              layout={motionConfig.positionLayout}
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 8 }}

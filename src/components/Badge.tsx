@@ -9,10 +9,10 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 const variantClasses: Record<BadgeVariant, string> = {
-  neutral: "bg-slate-100 text-slate-700",
-  success: "bg-emerald-100 text-emerald-800",
-  warning: "bg-amber-100 text-amber-800",
-  danger: "bg-red-100 text-red-800",
+  neutral: "bg-zinc-800 text-zinc-200",
+  success: "bg-emerald-950 text-emerald-200",
+  warning: "bg-amber-950 text-amber-200",
+  danger: "bg-red-950 text-red-200",
 };
 
 export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(

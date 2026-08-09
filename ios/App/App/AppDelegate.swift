@@ -1,13 +1,22 @@
 import UIKit
 import Capacitor
+import WebKit
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
 
     var window: UIWindow?
+    private let graphiteBackground = UIColor(
+        red: 9.0 / 255.0,
+        green: 10.0 / 255.0,
+        blue: 12.0 / 255.0,
+        alpha: 1.0
+    )
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        DispatchQueue.main.async { [weak self] in
+            self?.configureGraphiteAppearance()
+        }
         return true
     }
 
@@ -26,7 +35,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func applicationDidBecomeActive(_ application: UIApplication) {
-        // Restart any tasks that were paused (or not yet started) while the application was inactive. If the application was previously in the background, optionally refresh the user interface.
+        configureGraphiteAppearance()
     }
 
     func applicationWillTerminate(_ application: UIApplication) {
@@ -44,6 +53,30 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // Feel free to add additional processing here, but if you want the App API to support
         // tracking app url opens, make sure to keep this call
         return ApplicationDelegateProxy.shared.application(application, continue: userActivity, restorationHandler: restorationHandler)
+    }
+
+    private func configureGraphiteAppearance() {
+        window?.backgroundColor = graphiteBackground
+        window?.rootViewController?.view.backgroundColor = graphiteBackground
+
+        if #available(iOS 13.0, *) {
+            window?.overrideUserInterfaceStyle = .dark
+            window?.rootViewController?.overrideUserInterfaceStyle = .dark
+        }
+
+        configureWebViews(in: window?.rootViewController?.view)
+    }
+
+    private func configureWebViews(in view: UIView?) {
+        guard let view else { return }
+
+        if let webView = view as? WKWebView {
+            webView.isOpaque = false
+            webView.backgroundColor = graphiteBackground
+            webView.scrollView.backgroundColor = graphiteBackground
+        }
+
+        view.subviews.forEach { configureWebViews(in: $0) }
     }
 
 }

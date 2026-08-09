@@ -7,15 +7,15 @@ describe("Badge", () => {
   it("renders the neutral variant by default", () => {
     render(<Badge>Draft</Badge>);
 
-    expect(screen.getByText("Draft")).toHaveClass("bg-slate-100");
+    expect(screen.getByText("Draft")).toHaveClass("bg-zinc-800");
   });
 
   it("renders a semantic status variant", () => {
     render(<Badge variant="success">Ready</Badge>);
 
     expect(screen.getByText("Ready")).toHaveClass(
-      "bg-emerald-100",
-      "text-emerald-800",
+      "bg-emerald-950",
+      "text-emerald-200",
     );
   });
 });

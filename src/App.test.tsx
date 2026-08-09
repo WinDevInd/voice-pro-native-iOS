@@ -85,9 +85,8 @@ describe("App", () => {
       }),
     );
     render(<App />);
-    fireEvent.change(screen.getByLabelText("Tone"), {
-      target: { value: "Formal" },
-    });
+    fireEvent.click(screen.getByRole("button", { name: /^tone/i }));
+    fireEvent.click(screen.getByRole("option", { name: "Formal" }));
     fireEvent.click(screen.getByRole("button", { name: /refine with ai/i }));
 
     expect(await screen.findByLabelText("Refined output")).toHaveValue(

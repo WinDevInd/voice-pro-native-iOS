@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { ContextEditor } from "./components/ContextEditor";
 import { LanguageModal } from "./components/LanguageModal";
+import { ToneSheet } from "./components/ToneSheet";
 import { Waveform } from "./components/Waveform";
 import { createSpeechCapture, type SpeechCapture } from "./lib/speechCapture";
 import { usePersistentState } from "./lib/usePersistentState";
@@ -51,6 +52,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [languageOpen, setLanguageOpen] = useState(false);
+  const [toneOpen, setToneOpen] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
 
   useEffect(() => {
@@ -300,19 +302,22 @@ export default function App() {
             </div>
           </div>
           <div className="refine-controls">
-            <label>
-              Tone
-              <select
-                value={tone}
-                onChange={(event) =>
-                  setTone(event.target.value as (typeof tones)[number])
-                }
+            <div className="tone-field">
+              <span className="tone-field-label" id="tone-field-label">
+                Tone
+              </span>
+              <button
+                type="button"
+                className="tone-trigger"
+                aria-haspopup="dialog"
+                aria-expanded={toneOpen}
+                aria-labelledby="tone-field-label tone-trigger-value"
+                onClick={() => setToneOpen(true)}
               >
-                {tones.map((option) => (
-                  <option key={option}>{option}</option>
-                ))}
-              </select>
-            </label>
+                <span id="tone-trigger-value">{tone}</span>
+                <ChevronDown size={15} />
+              </button>
+            </div>
             <button
               className="primary-button"
               disabled={!text.trim() || refining}
@@ -359,6 +364,13 @@ export default function App() {
         selected={language}
         onSelect={setLanguage}
         onClose={() => setLanguageOpen(false)}
+      />
+      <ToneSheet
+        open={toneOpen}
+        options={tones}
+        selected={tone}
+        onSelect={(value) => setTone(value as (typeof tones)[number])}
+        onClose={() => setToneOpen(false)}
       />
     </main>
   );

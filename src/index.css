@@ -389,7 +389,7 @@ h3 {
   border-top: 1px solid var(--cp-border);
   padding-top: 16px;
 }
-.refine-controls label {
+.tone-field {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -417,9 +417,33 @@ select {
   background-size: 15px 15px;
   cursor: pointer;
 }
-.refine-controls label select {
+.tone-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   flex: 1;
   min-width: 148px;
+  /* 44px is the iOS minimum tap target (see vpni-wrf). */
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--cp-border);
+  border-radius: 10px;
+  color: var(--cp-text);
+  background: var(--cp-surface-soft);
+  /* 16px keeps iOS Safari/WKWebView from zooming the page on focus. */
+  font-size: 1rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    transform 160ms ease;
+}
+.tone-trigger:hover {
+  border-color: var(--cp-border-strong);
+}
+.tone-trigger:active {
+  transform: scale(0.985);
 }
 input {
   width: 100%;
@@ -520,6 +544,93 @@ input {
   border-color: var(--cp-accent);
 }
 
+/* iOS-style action sheet: slides up from the bottom over a dimmed backdrop. */
+.sheet-backdrop {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  /* Keeps the sheet clear of the notch and the home indicator. */
+  padding: max(20px, var(--cp-safe-top)) 12px max(12px, var(--cp-safe-bottom));
+  background: var(--cp-overlay);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.action-sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(440px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 10px;
+  border: 1px solid var(--cp-border);
+  border-radius: 18px;
+  background: var(--cp-panel-strong);
+  box-shadow: var(--cp-shadow);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+.sheet-grabber {
+  width: 38px;
+  height: 5px;
+  margin: 2px auto 8px;
+  border-radius: 3px;
+  background: var(--cp-border-strong);
+}
+.sheet-title {
+  color: var(--cp-text-muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+  text-align: center;
+}
+.sheet-options {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.sheet-option,
+.sheet-cancel {
+  width: 100%;
+  /* Comfortably above the 44px iOS minimum tap target. */
+  min-height: 52px;
+  padding: 0 14px;
+  border-radius: 12px;
+  color: var(--cp-text);
+  cursor: pointer;
+  font-size: 1rem;
+  transition:
+    border-color 160ms ease,
+    transform 160ms ease;
+}
+.sheet-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid transparent;
+  background: var(--cp-surface-soft);
+  text-align: left;
+}
+.sheet-option:hover {
+  border-color: var(--cp-accent);
+}
+.sheet-option[aria-selected="true"] {
+  border-color: var(--cp-accent);
+  color: var(--cp-accent);
+}
+.sheet-option:active,
+.sheet-cancel:active {
+  transform: scale(0.985);
+}
+.sheet-cancel {
+  margin-top: 8px;
+  border: 1px solid var(--cp-border);
+  background: var(--cp-surface);
+  font-weight: 700;
+}
+
 @media (max-width: 560px) {
   :root {
     --cp-shell-pad-x: 12px;
@@ -541,6 +652,9 @@ input {
     flex-direction: column;
   }
   .primary-button {
+    width: 100%;
+  }
+  .tone-field {
     width: 100%;
   }
 }

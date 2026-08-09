@@ -120,9 +120,15 @@ export class NativeSpeechCapture implements SpeechCapture {
 
     try {
       this.listeners.push(
-        await SpeechRecognition.addListener("partialResults", ({ matches }) => {
+        await SpeechRecognition.addListener("partialResults", (result) => {
+          const { matches } = result;
           const text = matches?.[0]?.trim() ?? "";
-          this.handlers.interim.forEach((handler) => handler(text));
+          if ("isFinal" in result && result.isFinal === true) {
+            this.handlers.final.forEach((handler) => handler(text));
+            this.handlers.interim.forEach((handler) => handler(""));
+          } else {
+            this.handlers.interim.forEach((handler) => handler(text));
+          }
         }),
       );
       this.listeners.push(

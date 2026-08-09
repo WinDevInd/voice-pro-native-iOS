@@ -13,6 +13,7 @@ const speechMock = vi.hoisted(() => ({
   stop: vi.fn(),
   resultHandler: undefined as ((text: string) => void) | undefined,
   interimHandler: undefined as ((text: string) => void) | undefined,
+  errorHandler: undefined as ((message: string) => void) | undefined,
   listeningHandler: undefined as ((listening: boolean) => void) | undefined,
 }));
 
@@ -28,7 +29,10 @@ vi.mock("./lib/speechCapture", () => ({
       speechMock.interimHandler = handler;
       return () => undefined;
     },
-    onError: () => () => undefined,
+    onError: (handler: (message: string) => void) => {
+      speechMock.errorHandler = handler;
+      return () => undefined;
+    },
     onVolumeLevel: () => () => undefined,
     onListeningChange: (handler: (listening: boolean) => void) => {
       speechMock.listeningHandler = handler;
@@ -51,6 +55,7 @@ describe("App", () => {
     speechMock.stop.mockReset();
     speechMock.resultHandler = undefined;
     speechMock.interimHandler = undefined;
+    speechMock.errorHandler = undefined;
     speechMock.listeningHandler = undefined;
   });
 
@@ -143,6 +148,65 @@ describe("App", () => {
     await waitFor(() =>
       expect(screen.queryByLabelText("Refined output")).not.toBeInTheDocument(),
     );
+  });
+
+  it("appends a second recording session onto the first", async () => {
+    render(<App />);
+    const transcript = screen.getByLabelText("Transcript");
+
+    fireEvent.click(screen.getByRole("button", { name: /start dictation/i }));
+    act(() => speechMock.listeningHandler?.(true));
+    act(() => speechMock.interimHandler?.("first pass"));
+
+    fireEvent.click(screen.getByRole("button", { name: /stop dictation/i }));
+    await waitFor(() => expect(speechMock.stop).toHaveBeenCalled());
+    act(() => speechMock.listeningHandler?.(false));
+
+    expect(transcript).toHaveTextContent("first pass");
+
+    fireEvent.click(screen.getByRole("button", { name: /start dictation/i }));
+    act(() => speechMock.listeningHandler?.(true));
+    act(() => speechMock.interimHandler?.("second pass"));
+    act(() => speechMock.resultHandler?.("second pass"));
+    act(() => speechMock.listeningHandler?.(false));
+
+    expect(transcript).toHaveTextContent("first pass second pass");
+    await waitFor(() =>
+      expect(
+        JSON.parse(localStorage.getItem("voice-pro-transcript") ?? '""'),
+      ).toBe("first pass second pass"),
+    );
+  });
+
+  it("does not duplicate text when a partial is followed by its final result", () => {
+    render(<App />);
+    const transcript = screen.getByLabelText("Transcript");
+
+    act(() => speechMock.listeningHandler?.(true));
+    act(() => speechMock.interimHandler?.("hello there"));
+    act(() => speechMock.resultHandler?.("hello there"));
+    act(() => speechMock.interimHandler?.(""));
+    act(() => speechMock.listeningHandler?.(false));
+
+    expect(transcript.textContent).toBe("hello there");
+  });
+
+  it("keeps the transcript when recognition errors mid-session", () => {
+    localStorage.setItem("voice-pro-transcript", JSON.stringify("committed"));
+    render(<App />);
+    const transcript = screen.getByLabelText("Transcript");
+
+    act(() => speechMock.listeningHandler?.(true));
+    act(() => speechMock.interimHandler?.("lost words"));
+    act(() => speechMock.errorHandler?.("recognition failed"));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("recognition failed");
+
+    fireEvent.click(screen.getByRole("button", { name: /start dictation/i }));
+    act(() => speechMock.listeningHandler?.(true));
+    act(() => speechMock.interimHandler?.("retry words"));
+
+    expect(transcript.textContent).toBe("committed lost words retry words");
   });
 
   it("persists final transcript updates", async () => {

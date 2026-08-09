@@ -148,15 +148,12 @@ export class NativeSpeechCapture implements SpeechCapture {
           }
         }),
       );
-      const result = await SpeechRecognition.start({
+      await SpeechRecognition.start({
         language,
         maxResults: 1,
         partialResults: true,
         popup: false,
       });
-      const finalText = result.matches?.[0]?.trim();
-      if (finalText)
-        this.handlers.final.forEach((handler) => handler(finalText));
     } catch (error) {
       await this.removePluginListeners();
       throw error;
@@ -164,9 +161,12 @@ export class NativeSpeechCapture implements SpeechCapture {
   }
 
   async stop() {
-    await SpeechRecognition.stop();
-    this.handlers.volume.forEach((handler) => handler(0));
-    await this.removePluginListeners();
+    try {
+      await SpeechRecognition.stop();
+    } finally {
+      this.handlers.volume.forEach((handler) => handler(0));
+      await this.removePluginListeners();
+    }
   }
 
   onResult(handler: SpeechHandler) {

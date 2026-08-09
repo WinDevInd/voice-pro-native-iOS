@@ -39,10 +39,10 @@ describe("app layout", () => {
 
   it("gives the tone selector an iOS-sized tap target", () => {
     render(<App />);
-    const tone = screen.getByLabelText("Tone");
+    const tone = screen.getByRole("button", { name: /^tone/i });
     const computed = window.getComputedStyle(tone);
 
-    expect(Number.parseFloat(computed.minHeight)).toBeGreaterThanOrEqual(32);
+    expect(Number.parseFloat(computed.minHeight)).toBeGreaterThanOrEqual(44);
     // 16px stops iOS from zooming the page when the control is focused.
     expect(computed.fontSize).toBe("1rem");
   });

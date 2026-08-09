@@ -145,7 +145,10 @@ public class SpeechRecognition: CAPPlugin {
                     }
 
                     if partialResults {
-                        self.notifyListeners("partialResults", data: ["matches": resultArray])
+                        self.notifyListeners("partialResults", data: [
+                            "matches": resultArray,
+                            "isFinal": result!.isFinal
+                        ])
                     } else {
                         call.resolve([
                             "matches": resultArray

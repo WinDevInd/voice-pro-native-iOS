@@ -84,7 +84,7 @@ describe("NativeSpeechCapture", () => {
     nativePlugin.stop.mockResolvedValue(undefined);
   });
 
-  it("registers listeners before start and emits partial result matches", async () => {
+  it("registers listeners before start and emits interim and final matches", async () => {
     const capture = new NativeSpeechCapture();
     const onFinal = vi.fn();
     const onInterim = vi.fn();
@@ -107,6 +107,14 @@ describe("NativeSpeechCapture", () => {
 
     expect(onInterim).toHaveBeenCalledWith("live transcript");
     expect(onFinal).not.toHaveBeenCalled();
+
+    listeners.get("partialResults")?.({
+      matches: ["  final transcript  "],
+      isFinal: true,
+    } as never);
+
+    expect(onFinal).toHaveBeenCalledWith("final transcript");
+    expect(onInterim).toHaveBeenLastCalledWith("");
   });
 
   it("emits normalized native volume and removes plugin listeners on stop", async () => {

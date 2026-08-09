@@ -24,6 +24,7 @@ type ContextField = "presets" | "dictionary" | "snippets";
 
 export default function App() {
   const speech = useRef<SpeechCapture>();
+  const transcript = useRef<HTMLDivElement>(null);
   const [text, setText] = usePersistentState("voice-pro-transcript", "");
   const [language, setLanguage] = usePersistentState(
     "voice-pro-language",
@@ -76,6 +77,13 @@ export default function App() {
     };
   }, [setText]);
 
+  useEffect(() => {
+    const viewport = transcript.current;
+    if (viewport && viewport.scrollHeight > viewport.clientHeight) {
+      viewport.scrollTop = viewport.scrollHeight;
+    }
+  }, [interim, text]);
+
   const languageLabel = useMemo(
     () => languages.find(([code]) => code === language)?.[1] ?? language,
     [language],
@@ -88,7 +96,6 @@ export default function App() {
         await speech.current?.stop();
         setListening(false);
         setNativeVolume(0);
-        setInterim("");
       } else {
         setNativeVolume(0);
         setListening(true);
@@ -271,13 +278,26 @@ export default function App() {
             </button>
           </div>
           <div className="transcript-wrap">
-            <textarea
+            <div
+              ref={transcript}
+              className="transcript-stream"
+              role="textbox"
               aria-label="Transcript"
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              placeholder="Your words will appear here. You can also type or paste text..."
-            />
-            {interim && <p className="interim">{interim}</p>}
+              aria-readonly="true"
+              tabIndex={0}
+            >
+              {!text && !interim ? (
+                <span className="transcript-placeholder">
+                  Your words will appear here as you speak...
+                </span>
+              ) : (
+                <>
+                  {text}
+                  {text && interim ? " " : ""}
+                  {interim && <span className="interim">{interim}</span>}
+                </>
+              )}
+            </div>
           </div>
           <div className="refine-controls">
             <label>

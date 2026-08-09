@@ -23,9 +23,28 @@ class HandlerRegistry {
   volume = new Set<VolumeHandler>();
   listening = new Set<ListeningHandler>();
 
+  private pendingPartial = "";
+
   subscribe<T>(set: Set<T>, handler: T) {
     set.add(handler);
     return () => set.delete(handler);
+  }
+
+  emitInterim(text: string) {
+    this.pendingPartial = text.trim();
+    this.interim.forEach((handler) => handler(this.pendingPartial));
+  }
+
+  emitFinal(text: string) {
+    this.pendingPartial = "";
+    this.final.forEach((handler) => handler(text.trim()));
+    this.interim.forEach((handler) => handler(""));
+  }
+
+  /** Commits any in-flight partial so ending a session never discards speech. */
+  flushPending() {
+    if (!this.pendingPartial) return;
+    this.emitFinal(this.pendingPartial);
   }
 }
 
@@ -52,12 +71,12 @@ export class BrowserSpeechCapture implements SpeechCapture {
       ) {
         const transcript = event.results[index][0].transcript;
         if (event.results[index].isFinal) {
-          this.handlers.final.forEach((handler) => handler(transcript.trim()));
+          this.handlers.emitFinal(transcript);
         } else {
           interim += transcript;
         }
       }
-      this.handlers.interim.forEach((handler) => handler(interim.trim()));
+      this.handlers.emitInterim(interim);
     };
     this.recognition.onerror = (event) => {
       this.handlers.errors.forEach((handler) =>
@@ -65,6 +84,7 @@ export class BrowserSpeechCapture implements SpeechCapture {
       );
     };
     this.recognition.onend = () => {
+      this.handlers.flushPending();
       this.handlers.listening.forEach((handler) => handler(false));
     };
     this.recognition.start();
@@ -124,10 +144,9 @@ export class NativeSpeechCapture implements SpeechCapture {
           const { matches } = result;
           const text = matches?.[0]?.trim() ?? "";
           if ("isFinal" in result && result.isFinal === true) {
-            this.handlers.final.forEach((handler) => handler(text));
-            this.handlers.interim.forEach((handler) => handler(""));
+            this.handlers.emitFinal(text);
           } else {
-            this.handlers.interim.forEach((handler) => handler(text));
+            this.handlers.emitInterim(text);
           }
         }),
       );
@@ -139,6 +158,7 @@ export class NativeSpeechCapture implements SpeechCapture {
       );
       this.listeners.push(
         await SpeechRecognition.addListener("speechError", ({ message }) => {
+          this.handlers.flushPending();
           this.handlers.errors.forEach((handler) => handler(message));
           this.handlers.volume.forEach((handler) => handler(0));
           void this.removePluginListeners();
@@ -147,6 +167,7 @@ export class NativeSpeechCapture implements SpeechCapture {
       this.listeners.push(
         await SpeechRecognition.addListener("listeningState", ({ status }) => {
           const listening = status === "started";
+          if (!listening) this.handlers.flushPending();
           this.handlers.listening.forEach((handler) => handler(listening));
           if (!listening) {
             this.handlers.volume.forEach((handler) => handler(0));
@@ -170,6 +191,7 @@ export class NativeSpeechCapture implements SpeechCapture {
     try {
       await SpeechRecognition.stop();
     } finally {
+      this.handlers.flushPending();
       this.handlers.volume.forEach((handler) => handler(0));
       await this.removePluginListeners();
     }

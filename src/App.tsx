@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
@@ -22,9 +22,18 @@ import { languages } from "./lib/languages";
 const tones = ["Default", "Casual", "Formal", "More Casual"] as const;
 type ContextField = "presets" | "dictionary" | "snippets";
 
+/** Concatenates new speech onto the transcript with exactly one separating space. */
+function appendTranscript(current: string, addition: string) {
+  const next = addition.trim();
+  if (!next) return current;
+  const base = current.replace(/\s+$/, "");
+  return base ? `${base} ${next}` : next;
+}
+
 export default function App() {
   const speech = useRef<SpeechCapture>();
   const transcript = useRef<HTMLDivElement>(null);
+  const pendingInterim = useRef("");
   const [text, setText] = usePersistentState("voice-pro-transcript", "");
   const [language, setLanguage] = usePersistentState(
     "voice-pro-language",
@@ -53,29 +62,45 @@ export default function App() {
   const [languageOpen, setLanguageOpen] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
 
+  const showInterim = useCallback((value: string) => {
+    pendingInterim.current = value;
+    setInterim(value);
+  }, []);
+
+  const commitInterim = useCallback(() => {
+    const pending = pendingInterim.current;
+    if (!pending.trim()) return;
+    pendingInterim.current = "";
+    setInterim("");
+    setText((current) => appendTranscript(current, pending));
+  }, [setText]);
+
   useEffect(() => {
     speech.current = createSpeechCapture();
     const unsubscribers = [
       speech.current.onResult((result) => {
-        setText((current) =>
-          `${current}${current.trim() ? " " : ""}${result}`.trimStart(),
-        );
+        pendingInterim.current = "";
         setInterim("");
+        setText((current) => appendTranscript(current, result));
       }),
-      speech.current.onInterimResult(setInterim),
+      speech.current.onInterimResult(showInterim),
       speech.current.onError((message) => {
+        commitInterim();
         setError(message);
         setListening(false);
         setNativeVolume(0);
       }),
       speech.current.onVolumeLevel(setNativeVolume),
-      speech.current.onListeningChange(setListening),
+      speech.current.onListeningChange((value) => {
+        setListening(value);
+        if (!value) commitInterim();
+      }),
     ];
     return () => {
       unsubscribers.forEach((unsubscribe) => unsubscribe());
       void speech.current?.stop();
     };
-  }, [setText]);
+  }, [commitInterim, setText, showInterim]);
 
   useEffect(() => {
     const viewport = transcript.current;
@@ -97,6 +122,7 @@ export default function App() {
         setListening(false);
         setNativeVolume(0);
       } else {
+        commitInterim();
         setNativeVolume(0);
         setListening(true);
         await speech.current?.start(language);
@@ -267,6 +293,7 @@ export default function App() {
             <button
               className="text-button danger"
               onClick={() => {
+                pendingInterim.current = "";
                 setText("");
                 setInterim("");
                 setRefined("");

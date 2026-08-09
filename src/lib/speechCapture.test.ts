@@ -58,6 +58,52 @@ describe("BrowserSpeechCapture", () => {
     expect(onFinal).toHaveBeenCalledWith("finished thought");
     expect(onInterim).toHaveBeenCalledWith("still speaking");
   });
+
+  it("commits the in-flight partial when recognition ends", async () => {
+    const capture = new BrowserSpeechCapture();
+    const onFinal = vi.fn();
+    capture.onResult(onFinal);
+    capture.onInterimResult(vi.fn());
+
+    await capture.start("en-US");
+    recognition.onresult?.({
+      resultIndex: 0,
+      results: {
+        0: { 0: { transcript: "unfinished thought" }, isFinal: false },
+        length: 1,
+      },
+    } as unknown as SpeechRecognitionEvent);
+    recognition.onend?.();
+
+    expect(onFinal).toHaveBeenCalledTimes(1);
+    expect(onFinal).toHaveBeenCalledWith("unfinished thought");
+  });
+
+  it("does not re-commit a partial that already arrived as a final", async () => {
+    const capture = new BrowserSpeechCapture();
+    const onFinal = vi.fn();
+    capture.onResult(onFinal);
+
+    await capture.start("en-US");
+    recognition.onresult?.({
+      resultIndex: 0,
+      results: {
+        0: { 0: { transcript: "settled thought" }, isFinal: false },
+        length: 1,
+      },
+    } as unknown as SpeechRecognitionEvent);
+    recognition.onresult?.({
+      resultIndex: 0,
+      results: {
+        0: { 0: { transcript: "settled thought" }, isFinal: true },
+        length: 1,
+      },
+    } as unknown as SpeechRecognitionEvent);
+    recognition.onend?.();
+
+    expect(onFinal).toHaveBeenCalledTimes(1);
+    expect(onFinal).toHaveBeenCalledWith("settled thought");
+  });
 });
 
 describe("NativeSpeechCapture", () => {
@@ -115,6 +161,38 @@ describe("NativeSpeechCapture", () => {
 
     expect(onFinal).toHaveBeenCalledWith("final transcript");
     expect(onInterim).toHaveBeenLastCalledWith("");
+  });
+
+  it("commits the in-flight partial when native recognition stops", async () => {
+    const capture = new NativeSpeechCapture();
+    const onFinal = vi.fn();
+    const onInterim = vi.fn();
+    capture.onResult(onFinal);
+    capture.onInterimResult(onInterim);
+
+    await capture.start("en-US");
+    listeners.get("partialResults")?.({ matches: ["half a thought"] } as never);
+    listeners.get("listeningState")?.({ status: "stopped" } as never);
+
+    expect(onFinal).toHaveBeenCalledTimes(1);
+    expect(onFinal).toHaveBeenCalledWith("half a thought");
+    expect(onInterim).toHaveBeenLastCalledWith("");
+
+    await capture.stop();
+    expect(onFinal).toHaveBeenCalledTimes(1);
+  });
+
+  it("commits the in-flight partial when native recognition errors", async () => {
+    const capture = new NativeSpeechCapture();
+    const onFinal = vi.fn();
+    capture.onResult(onFinal);
+    capture.onError(vi.fn());
+
+    await capture.start("en-US");
+    listeners.get("partialResults")?.({ matches: ["salvaged words"] } as never);
+    listeners.get("speechError")?.({ message: "recognition failed" } as never);
+
+    expect(onFinal).toHaveBeenCalledWith("salvaged words");
   });
 
   it("emits normalized native volume and removes plugin listeners on stop", async () => {

@@ -1,86 +1,103 @@
 import { useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
+import {
+  appendAmplitudeSample,
+  createIdleHistory,
+} from "../lib/waveformHistory";
 
 interface WaveformProps {
   active: boolean;
   nativeLevel: number;
 }
 
-const idleLevels = () => Array.from({ length: 28 }, () => 0.12);
-
-const nativeLevels = (level: number) =>
-  Array.from({ length: 28 }, (_, index) => {
-    const distanceFromCenter = Math.abs(index - 13.5) / 13.5;
-    const shape = 1 - distanceFromCenter * 0.35;
-    return Math.max(0.1, level * shape);
-  });
+const rmsLevel = (data: Uint8Array) => {
+  const sumOfSquares = data.reduce((sum, value) => {
+    const sample = (value - 128) / 128;
+    return sum + sample * sample;
+  }, 0);
+  return Math.min(1, Math.sqrt(sumOfSquares / data.length) * 4);
+};
 
 export function Waveform({ active, nativeLevel }: WaveformProps) {
-  const [levels, setLevels] = useState(idleLevels);
+  const [levels, setLevels] = useState(createIdleHistory);
   const frame = useRef<number>();
+  const isIos = Capacitor.getPlatform() === "ios";
 
   useEffect(() => {
     if (!active) {
-      setLevels(idleLevels());
+      setLevels(createIdleHistory());
       return;
     }
 
-    if (Capacitor.getPlatform() === "ios") {
-      setLevels(nativeLevels(nativeLevel));
-      return;
+    if (isIos) {
+      setLevels((current) => appendAmplitudeSample(current, nativeLevel));
     }
+  }, [active, isIos, nativeLevel]);
+
+  useEffect(() => {
+    if (!active || isIos) return;
 
     let stream: MediaStream | undefined;
     let context: AudioContext | undefined;
+    let cancelled = false;
+    let lastSampleTime = 0;
 
-    const animateFallback = () => {
-      setLevels((current) =>
-        current.map(
-          (_, index) =>
-            0.18 + Math.abs(Math.sin(Date.now() / 180 + index)) * 0.46,
-        ),
-      );
-      frame.current = requestAnimationFrame(animateFallback);
+    const appendSample = (sample: number) => {
+      setLevels((current) => appendAmplitudeSample(current, sample));
+    };
+
+    const animateIdle = (timestamp: number) => {
+      if (timestamp - lastSampleTime >= 100) {
+        appendSample(0);
+        lastSampleTime = timestamp;
+      }
+      frame.current = requestAnimationFrame(animateIdle);
     };
 
     const begin = async () => {
       if (Capacitor.isNativePlatform()) {
-        animateFallback();
+        frame.current = requestAnimationFrame(animateIdle);
         return;
       }
       if (!navigator.mediaDevices?.getUserMedia) {
-        animateFallback();
+        frame.current = requestAnimationFrame(animateIdle);
         return;
       }
       try {
         stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (cancelled) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
         context = new AudioContext();
         const analyser = context.createAnalyser();
         analyser.fftSize = 64;
         context.createMediaStreamSource(stream).connect(analyser);
-        const data = new Uint8Array(analyser.frequencyBinCount);
-        const animate = () => {
-          analyser.getByteFrequencyData(data);
-          setLevels(
-            Array.from({ length: 28 }, (_, index) =>
-              Math.max(0.1, data[index] / 255),
-            ),
-          );
+        const data = new Uint8Array(analyser.fftSize);
+        const animate = (timestamp: number) => {
+          if (timestamp - lastSampleTime >= 100) {
+            analyser.getByteTimeDomainData(data);
+            appendSample(rmsLevel(data));
+            lastSampleTime = timestamp;
+          }
           frame.current = requestAnimationFrame(animate);
         };
-        animate();
+        frame.current = requestAnimationFrame(animate);
       } catch {
-        animateFallback();
+        if (!cancelled) {
+          frame.current = requestAnimationFrame(animateIdle);
+        }
       }
     };
 
     void begin();
     return () => {
+      cancelled = true;
       if (frame.current) cancelAnimationFrame(frame.current);
       stream?.getTracks().forEach((track) => track.stop());
       void context?.close();
     };
-  }, [active, nativeLevel]);
+  }, [active, isIos]);
 
   return (
     <div

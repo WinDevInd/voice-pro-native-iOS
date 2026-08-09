@@ -10,11 +10,11 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    "bg-blue-600 text-white shadow-sm hover:bg-blue-700 focus-visible:outline-blue-600 disabled:bg-blue-300",
+    "bg-rose-300 text-zinc-950 shadow-sm hover:bg-rose-200 focus-visible:outline-rose-300 disabled:bg-rose-950 disabled:text-zinc-500",
   secondary:
-    "bg-slate-100 text-slate-900 ring-1 ring-inset ring-slate-300 hover:bg-slate-200 focus-visible:outline-slate-600 disabled:text-slate-400",
+    "bg-zinc-800 text-zinc-100 ring-1 ring-inset ring-zinc-700 hover:bg-zinc-700 focus-visible:outline-zinc-400 disabled:text-zinc-500",
   ghost:
-    "bg-transparent text-slate-700 hover:bg-slate-100 focus-visible:outline-slate-600 disabled:text-slate-400",
+    "bg-transparent text-zinc-300 hover:bg-zinc-800 focus-visible:outline-zinc-400 disabled:text-zinc-600",
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(

@@ -22,8 +22,8 @@ describe("Input", () => {
 
     const input = screen.getByRole("textbox", { name: "Email" });
     expect(input).toHaveAttribute("aria-invalid", "true");
-    expect(input).toHaveClass("border-red-600");
-    expect(screen.getByText("Enter a valid email")).toHaveClass("text-red-700");
+    expect(input).toHaveClass("border-red-500");
+    expect(screen.getByText("Enter a valid email")).toHaveClass("text-red-300");
   });
 
   it("styles a valid state without marking the field invalid", () => {
@@ -31,6 +31,6 @@ describe("Input", () => {
 
     const input = screen.getByRole("textbox", { name: "Username" });
     expect(input).not.toHaveAttribute("aria-invalid");
-    expect(input).toHaveClass("border-emerald-600");
+    expect(input).toHaveClass("border-emerald-500");
   });
 });

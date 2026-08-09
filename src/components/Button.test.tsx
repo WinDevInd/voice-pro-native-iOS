@@ -14,8 +14,8 @@ describe("Button", () => {
   });
 
   it.each([
-    ["primary", "bg-blue-600"],
-    ["secondary", "bg-slate-100"],
+    ["primary", "bg-rose-300"],
+    ["secondary", "bg-zinc-800"],
     ["ghost", "bg-transparent"],
   ] as const)("applies the %s variant", (variant, expectedClass) => {
     render(<Button variant={variant}>{variant}</Button>);

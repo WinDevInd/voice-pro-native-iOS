@@ -67,6 +67,9 @@ describe("NativeSpeechCapture", () => {
   beforeEach(() => {
     listeners.clear();
     removeListeners.mockReset();
+    nativePlugin.addListener.mockClear();
+    nativePlugin.start.mockClear();
+    nativePlugin.stop.mockClear();
     nativePlugin.available.mockResolvedValue({ available: true });
     nativePlugin.requestPermissions.mockResolvedValue({
       speechRecognition: "granted",
@@ -77,8 +80,33 @@ describe("NativeSpeechCapture", () => {
         return Promise.resolve({ remove: removeListeners });
       },
     );
-    nativePlugin.start.mockResolvedValue({});
+    nativePlugin.start.mockResolvedValue(undefined);
     nativePlugin.stop.mockResolvedValue(undefined);
+  });
+
+  it("registers listeners before start and emits partial result matches", async () => {
+    const capture = new NativeSpeechCapture();
+    const onFinal = vi.fn();
+    const onInterim = vi.fn();
+    capture.onResult(onFinal);
+    capture.onInterimResult(onInterim);
+
+    await expect(capture.start("en-US")).resolves.toBeUndefined();
+
+    const partialListenerCall = nativePlugin.addListener.mock.calls.findIndex(
+      ([eventName]) => eventName === "partialResults",
+    );
+    expect(partialListenerCall).toBeGreaterThanOrEqual(0);
+    expect(
+      nativePlugin.addListener.mock.invocationCallOrder[partialListenerCall],
+    ).toBeLessThan(nativePlugin.start.mock.invocationCallOrder[0]);
+
+    listeners.get("partialResults")?.({
+      matches: ["  live transcript  "],
+    } as never);
+
+    expect(onInterim).toHaveBeenCalledWith("live transcript");
+    expect(onFinal).not.toHaveBeenCalled();
   });
 
   it("emits normalized native volume and removes plugin listeners on stop", async () => {
@@ -96,6 +124,34 @@ describe("NativeSpeechCapture", () => {
 
     await capture.stop();
     expect(nativePlugin.stop).toHaveBeenCalled();
+    expect(removeListeners).toHaveBeenCalledTimes(4);
+    expect(onVolume).toHaveBeenLastCalledWith(0);
+  });
+
+  it("removes all plugin listeners when native recognition reports an error", async () => {
+    const capture = new NativeSpeechCapture();
+    const onError = vi.fn();
+    const onVolume = vi.fn();
+    capture.onError(onError);
+    capture.onVolumeLevel(onVolume);
+
+    await capture.start("en-US");
+    listeners.get("speechError")?.({ message: "recognition failed" } as never);
+
+    expect(onError).toHaveBeenCalledWith("recognition failed");
+    expect(onVolume).toHaveBeenCalledWith(0);
+    expect(removeListeners).toHaveBeenCalledTimes(4);
+  });
+
+  it("removes listeners even when native stop rejects", async () => {
+    const capture = new NativeSpeechCapture();
+    const onVolume = vi.fn();
+    capture.onVolumeLevel(onVolume);
+    nativePlugin.stop.mockRejectedValueOnce(new Error("stop failed"));
+
+    await capture.start("en-US");
+
+    await expect(capture.stop()).rejects.toThrow("stop failed");
     expect(removeListeners).toHaveBeenCalledTimes(4);
     expect(onVolume).toHaveBeenLastCalledWith(0);
   });
